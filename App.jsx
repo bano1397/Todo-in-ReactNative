@@ -1,77 +1,165 @@
-// ===== 1. App.js - Main App Component =====
-import React, { useEffect } from 'react';
-import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
-import messaging from '@react-native-firebase/messaging';
-import { PermissionsAndroid, Platform, Alert } from 'react-native';
-import LoginScreen from './AppComponent/LoginScreen';
-import HomeScreen from './AppComponent/HomeScreen';
+// // App.js
+// import React from 'react';
+// import { NavigationContainer } from '@react-navigation/native';
+// import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
-const Stack = createNativeStackNavigator();
+// // Screens
+// import WelcomeScreen from './screens/WelcomeScreen';
+// import LoginOptionsScreen from './screens/LoginOptionsScreen';
+// import LoginPasswordScreen from './screens/LoginPasswordScreen';
+// import LoginEmailScreen from './screens/LoginEmailScreen';
+// import LoadingScreen from './screens/LoadingScreen';
+// import ProfileFormScreen from './screens/ProfileFormScreen';
+// import ProfileFilledScreen from './screens/ProfileFilledScreen';
+// import FingerprintScreen from './screens/FingerprintScreen';
+// import FingerprintSuccessScreen from './screens/FingerprintSuccessScreen';
+// import CalendarScreen from './screens/CalendarScreen';
+// import SplashScreen from './screens/SplashScreen';
+
+// const Stack = createNativeStackNavigator();
+
+// export default function App() {
+//   return (
+//     <NavigationContainer>
+//       <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false }}>
+//         <Stack.Screen name="Welcome" component={WelcomeScreen} />
+//         <Stack.Screen name="LoginOptions" component={LoginOptionsScreen} />
+//         <Stack.Screen name="LoginPassword" component={LoginPasswordScreen} />
+//         <Stack.Screen name="LoginEmail" component={LoginEmailScreen} />
+//         <Stack.Screen name="Loading" component={LoadingScreen} />
+//         <Stack.Screen name="ProfileForm" component={ProfileFormScreen} />
+//         <Stack.Screen name="ProfileFilled" component={ProfileFilledScreen} />
+//         <Stack.Screen name="Fingerprint" component={FingerprintScreen} />
+//         <Stack.Screen name="FingerprintSuccess" component={FingerprintSuccessScreen} />
+//         <Stack.Screen name="Calendar" component={CalendarScreen} />
+//         <Stack.Screen name="Splash" component={SplashScreen} />
+//       </Stack.Navigator>
+//     </NavigationContainer>
+//   );
+// }
+
+
+
+
+
+
+// import React from 'react';
+// import ScrollViewExample from './components/ScrollViewExample';
+// import FlatListExample from './components/FlatListExample';
+// import SectionListExample from './components/SectionListExample';
+
+// export default function App() {
+//   const [view, setView] = React.useState('scroll');
+
+//   return (
+//     // <ScrollViewExample />
+//     // <FlatListExample />
+//     <SectionListExample />
+//   );
+// }
+
+
+
+
+
+// -----------------------------AsyncStorage -----------------------------------------------------
+
+import React, { useState, useEffect } from 'react';
+import {
+  SafeAreaView, FlatList, TextInput, Button, View, StyleSheet
+} from 'react-native';
+import TodoItem from './components/TodoItem';
+import { storeTasks, loadTasks } from './utills/storage';
 
 export default function App() {
+  const [task, setTask] = useState('');
+  const [tasks, setTasks] = useState([]);
+  const [editTaskId, setEditTaskId] = useState(null);
+
   useEffect(() => {
-    // Configure Google Sign-in
-    GoogleSignin.configure({
-      webClientId: '579850818787-bq5vrgh52l0stjk1rpk3ukj617vhjns4.apps.googleusercontent.com'
-    });
-
-    // Request notification permissions
-    requestNotificationPermission();
-
-    // Handle background/quit state notifications
-    messaging().setBackgroundMessageHandler(async remoteMessage => {
-      console.log('📩 Background message received:', remoteMessage);
-    });
-
-    // Handle notification when app is opened from quit state
-    messaging().getInitialNotification().then(remoteMessage => {
-      if (remoteMessage) {
-        console.log('📩 Notification caused app to open from quit state:', remoteMessage);
-      }
-    });
-
-    // Handle notification when app is in background
-    messaging().onNotificationOpenedApp(remoteMessage => {
-      console.log('📩 Notification caused app to open from background:', remoteMessage);
-    });
-
+    const fetchTasks = async () => {
+      const saved = await loadTasks();
+      setTasks(saved);
+    };
+    fetchTasks();
   }, []);
 
-  const requestNotificationPermission = async () => {
-    try {
-      if (Platform.OS === 'android') {
-        if (Platform.Version >= 33) {
-          const granted = await PermissionsAndroid.request(
-            PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
-          );
-          if (granted === PermissionsAndroid.RESULTS.GRANTED) {
-            console.log('✅ Notification permission granted');
-          } else {
-            console.log('❌ Notification permission denied');
-          }
-        }
-      } else {
-        // For iOS
-        const authStatus = await messaging().requestPermission();
-        const enabled = authStatus === messaging.AuthorizationStatus.AUTHORIZED || 
-                        authStatus === messaging.AuthorizationStatus.PROVISIONAL;
-        if (enabled) {
-          console.log('✅ iOS notification permission granted');
-        }
-      }
-    } catch (error) {
-      console.error('❌ Permission request failed:', error);
+  useEffect(() => {
+    storeTasks(tasks);
+  }, [tasks]);
+
+  const generateId = () => {
+    return Date.now().toString(); // simple numeric ID
+  };
+
+  const submitTask = () => {
+    if (task.trim() === '') return;
+
+    if (editTaskId) {
+      setTasks(prev =>
+        prev.map(t =>
+          t.id === editTaskId ? { ...t, text: task } : t
+        )
+      );
+      setEditTaskId(null);
+    } else {
+      const newTask = {
+        id: generateId(),
+        text: task,
+        completed: false,
+      };
+      setTasks([...tasks, newTask]);
     }
+    setTask('');
+  };
+
+  const toggleStatus = id => {
+    setTasks(prev =>
+      prev.map(t =>
+        t.id === id ? { ...t, completed: !t.completed } : t
+      )
+    );
+  };
+
+  const deleteTask = id => {
+    setTasks(prev => prev.filter(t => t.id !== id));
+  };
+
+  const editTask = task => {
+    setTask(task.text);
+    setEditTaskId(task.id);
   };
 
   return (
-    <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="LoginScreen" component={LoginScreen} />
-        <Stack.Screen name="Home" component={HomeScreen} />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <SafeAreaView style={styles.container}>
+      <TextInput
+        placeholder="Enter Task"
+        value={task}
+        onChangeText={setTask}
+        style={styles.input}
+      />
+      <Button title={editTaskId ? "Update Task" : "Add Task"} onPress={submitTask} />
+      <FlatList
+        data={tasks}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) =>
+          <TodoItem
+            item={item}
+            onDelete={deleteTask}
+            onToggleStatus={toggleStatus}
+            onEdit={editTask}
+          />
+        }
+      />
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1, padding: 20,
+  },
+  input: {
+    borderWidth: 1, borderColor: '#ccc', padding: 10, marginBottom: 10,
+  }
+});
